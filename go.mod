@@ -5,9 +5,9 @@ go 1.26.0
 require (
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3
-	github.com/openziti/foundation/v2 v2.0.106
-	github.com/openziti/identity v1.0.145
-	github.com/openziti/transport/v2 v2.0.230
+	github.com/openziti/foundation/v2 v2.0.107
+	github.com/openziti/identity v1.0.146
+	github.com/openziti/transport/v2 v2.0.231
 	github.com/pkg/errors v0.9.1
 	github.com/stretchr/testify v1.12.1
 	google.golang.org/protobuf v1.36.12
@@ -20,5 +20,5 @@ require (
 	github.com/speps/go-hashids v2.0.0+incompatible // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/net v0.61.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 )
