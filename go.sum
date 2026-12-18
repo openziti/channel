@@ -41,8 +41,8 @@ github.com/openziti/foundation/v2 v2.0.107 h1:MQGfHBUgzny2KQlvjm42Vpgq8bJN9Zw8PY
 github.com/openziti/foundation/v2 v2.0.107/go.mod h1:0q/37wOB4VxLz41i1MTdVJTDoXGBt7Sdk8W0XktP/WM=
 github.com/openziti/identity v1.0.146 h1:G2Dxa6QFK7XDB/Lx3qEDPdU3fpJY9wDIFP5kwGtqR2U=
 github.com/openziti/identity v1.0.146/go.mod h1:7c1lWpPutEXLWi96fPSPDto6/rC2Sudp77U7GVsXFwk=
-github.com/openziti/transport/v2 v2.0.231 h1:DhqEYglhInYpDt+DK2JfmP9cdxiE+tzqWbYJ112uZ2Q=
-github.com/openziti/transport/v2 v2.0.231/go.mod h1:J6Qh8Z5WYALCPB4dB0hXBt2ZiXPM6WFgzT7xTQ1amnw=
+github.com/openziti/transport/v2 v2.0.232 h1:0up4UnDs3Q8KQ3le/iP5dpcumqe6urOTYVzrnaH0gIE=
+github.com/openziti/transport/v2 v2.0.232/go.mod h1:J6Qh8Z5WYALCPB4dB0hXBt2ZiXPM6WFgzT7xTQ1amnw=
 github.com/parallaxsecond/parsec-client-go v0.0.0-20221025095442-f0a77d263cf9 h1:mOvehYivJ4Aqu2CPe3D3lv8jhqOI9/1o0THxJHBE0qw=
 github.com/parallaxsecond/parsec-client-go v0.0.0-20221025095442-f0a77d263cf9/go.mod h1:gLH27qo/dvMhLTVVyMELpe3Tut7sOfkiDg7ZpeqKwsw=
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
