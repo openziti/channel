@@ -89,6 +89,9 @@ func (dialer *reconnectingDialer) dial(timeout time.Duration) (transport.Conn, e
 	return dialer.endpoint.DialWithLocalBinding("reconnecting", dialer.localBinding, dialer.identity, timeout, dialer.tcfg)
 }
 
+// Reconnect re-establishes impl's connection when a ping on it fails, redialing every 5 seconds
+// until a hello succeeds. It returns ClosedError, without calling the reconnect handler, if impl is
+// closed first.
 func (dialer *reconnectingDialer) Reconnect(impl *reconnectingImpl) error {
 	log := pfxlog.ContextLogger(impl.Label() + " @" + dialer.endpoint.String())
 	log.Debug("starting")
@@ -108,20 +111,25 @@ func (dialer *reconnectingDialer) Reconnect(impl *reconnectingImpl) error {
 		dialer.disconnectHandler()
 	}
 
+	reconnected := false
 	defer func() {
 		impl.reconnecting.Store(false)
-		if dialer.reconnectHandler != nil {
+		if reconnected && dialer.reconnectHandler != nil {
 			dialer.reconnectHandler()
 		}
 	}()
 
-	attempt := 0
-	for {
-		attempt++
+	for attempt := 1; !impl.closed.Load(); attempt++ {
 		peer, err := dialer.dial(impl.timeout)
 		if err == nil {
 			impl.peer = peer
 			if err := dialer.sendHello(impl); err == nil {
+				// Close can land while dialing, before the new peer is swapped in, and so miss it.
+				if impl.closed.Load() {
+					_ = peer.Close()
+					break
+				}
+				reconnected = true
 				return nil
 			} else {
 				if version, ok := GetRetryVersion(err); ok {
@@ -136,6 +144,7 @@ func (dialer *reconnectingDialer) Reconnect(impl *reconnectingImpl) error {
 			time.Sleep(5 * time.Second)
 		}
 	}
+	return ClosedError{}
 }
 
 // sendHello sends the hello on impl's current peer and reads the reply, bounded by impl's timeout,
