@@ -18,12 +18,13 @@ package channel
 
 import (
 	"fmt"
+	"sync"
+	"time"
+
 	"github.com/michaelquigley/pfxlog"
 	"github.com/openziti/identity"
 	"github.com/openziti/transport/v2"
 	"github.com/pkg/errors"
-	"sync"
-	"time"
 )
 
 type ReconnectingDialerConfig struct {
@@ -75,7 +76,6 @@ func (dialer *reconnectingDialer) Create(timeout time.Duration) (Underlay, error
 	impl.setProtocolVersion(version)
 
 	if err := dialer.sendHello(impl); err != nil {
-		_ = peer.Close()
 		// If we bump channel protocol and need to handle multiple versions,
 		// we'll need to reintroduce version handling code here
 		// version, _ = GetRetryVersion(err)
@@ -138,10 +138,33 @@ func (dialer *reconnectingDialer) Reconnect(impl *reconnectingImpl) error {
 	}
 }
 
-func (dialer *reconnectingDialer) sendHello(impl *reconnectingImpl) error {
+// sendHello sends the hello on impl's current peer and reads the reply, bounded by impl's timeout,
+// or 15 seconds if it has none. On success it updates impl from the reply; on any failure it closes
+// the peer.
+func (dialer *reconnectingDialer) sendHello(impl *reconnectingImpl) (err error) {
 	log := pfxlog.ContextLogger(impl.Label())
 	defer log.Debug("exited")
 	log.Debug("started")
+
+	peer := impl.peer
+	defer func() {
+		if err != nil {
+			_ = peer.Close()
+		}
+	}()
+
+	timeout := impl.timeout
+	if timeout <= 0 {
+		timeout = 15 * time.Second
+	}
+	if err = peer.SetDeadline(time.Now().Add(timeout)); err != nil {
+		return err
+	}
+	defer func() {
+		if dlErr := peer.SetDeadline(time.Time{}); dlErr != nil {
+			log.WithError(dlErr).Error("unable to clear deadline")
+		}
+	}()
 
 	request := NewHello(dialer.identity.Token, dialer.headers)
 	request.sequence = HelloSequence
@@ -149,15 +172,15 @@ func (dialer *reconnectingDialer) sendHello(impl *reconnectingImpl) error {
 		request.Headers[ConnectionIdHeader] = []byte(impl.connectionId)
 		log.Debugf("adding connectionId header [%s]", impl.connectionId)
 	}
-	if err := impl.tx(request); err != nil {
-		_ = impl.peer.Close()
+	if err = impl.tx(request); err != nil {
 		return err
 	}
 
-	response, err := impl.rx()
+	var response *Message
+	response, err = impl.rx()
 	if err != nil {
 		if errors.Is(err, BadMagicNumberError) {
-			return errors.Errorf("could not negotiate connection with %v, invalid header", impl.peer.RemoteAddr().String())
+			return errors.Errorf("could not negotiate connection with %v, invalid header", peer.RemoteAddr().String())
 		}
 		return err
 	}
