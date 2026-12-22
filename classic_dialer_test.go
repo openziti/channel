@@ -17,6 +17,7 @@
 package channel
 
 import (
+	"errors"
 	"net"
 	"testing"
 	"time"
@@ -26,6 +27,61 @@ import (
 	"github.com/openziti/transport/v2/tcp"
 	"github.com/stretchr/testify/require"
 )
+
+// fakeHelloPeer is a minimal transport.Conn for sendHello: it only needs the deadline
+// and remote-address calls the handshake makes.
+type fakeHelloPeer struct {
+	transport.Conn
+}
+
+func (fakeHelloPeer) SetDeadline(time.Time) error { return nil }
+func (fakeHelloPeer) RemoteAddr() net.Addr        { return &net.TCPAddr{} }
+
+// fakeHelloUnderlay is a minimal classicUnderlay for sendHello with configurable Tx and Rx
+// errors. Only the methods the handshake calls are implemented.
+type fakeHelloUnderlay struct {
+	Underlay
+	txErr  error
+	rxErr  error
+	closed bool
+}
+
+func (f *fakeHelloUnderlay) Label() string                { return "fake" }
+func (f *fakeHelloUnderlay) getPeer() transport.Conn      { return fakeHelloPeer{} }
+func (f *fakeHelloUnderlay) init(string, string, Headers) {}
+func (f *fakeHelloUnderlay) rxHello() (*Message, error)   { return nil, nil }
+func (f *fakeHelloUnderlay) Tx(*Message) error            { return f.txErr }
+func (f *fakeHelloUnderlay) Rx() (*Message, error)        { return nil, f.rxErr }
+func (f *fakeHelloUnderlay) Close() error                 { f.closed = true; return nil }
+
+// Test_sendHello_ClosesUnderlayOnFailure checks that every hello failure closes the underlay.
+func Test_sendHello_ClosesUnderlayOnFailure(t *testing.T) {
+	dialer := &classicDialer{
+		identity: &identity.TokenId{Token: "test"},
+		headers:  map[int32][]byte{},
+	}
+
+	t.Run("Tx failure closes underlay", func(t *testing.T) {
+		u := &fakeHelloUnderlay{txErr: errors.New("tx boom")}
+		err := dialer.sendHello(u, time.Now().Add(time.Second), nil)
+		require.Error(t, err)
+		require.True(t, u.closed, "underlay must be closed when Tx fails")
+	})
+
+	t.Run("Rx failure closes underlay", func(t *testing.T) {
+		u := &fakeHelloUnderlay{rxErr: errors.New("rx boom")}
+		err := dialer.sendHello(u, time.Now().Add(time.Second), nil)
+		require.Error(t, err)
+		require.True(t, u.closed, "underlay must be closed when Rx fails")
+	})
+
+	t.Run("BadMagicNumber failure closes underlay", func(t *testing.T) {
+		u := &fakeHelloUnderlay{rxErr: BadMagicNumberError}
+		err := dialer.sendHello(u, time.Now().Add(time.Second), nil)
+		require.Error(t, err)
+		require.True(t, u.closed, "underlay must be closed on invalid-header response")
+	})
+}
 
 // Test_ClassicListener_AcceptsOtherValueUnderReplyForKeyInHello dials a classic listener with a hello
 // carrying a one-byte value under the ReplyFor header key, as protocols that use that key for their

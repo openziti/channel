@@ -19,15 +19,16 @@ package channel
 import (
 	"crypto/x509"
 	"fmt"
+	"io"
+	"net"
+	"sync/atomic"
+	"time"
+
 	"github.com/michaelquigley/pfxlog"
 	"github.com/openziti/foundation/v2/concurrenz"
 	"github.com/openziti/identity"
 	"github.com/openziti/transport/v2"
 	"github.com/pkg/errors"
-	"io"
-	"net"
-	"sync/atomic"
-	"time"
 )
 
 func (impl *reconnectingImpl) Rx() (*Message, error) {
@@ -48,6 +49,9 @@ func (impl *reconnectingImpl) Rx() (*Message, error) {
 			}
 		} else {
 			if err := impl.reconnectionHandler.Reconnect(impl); err != nil {
+				if impl.closed.Load() {
+					break
+				}
 				log.Errorf("reconnection failed (%s)", err)
 				return nil, fmt.Errorf("reconnection failed (%s)", err)
 			} else {
@@ -74,6 +78,9 @@ func (impl *reconnectingImpl) Tx(m *Message) error {
 			}
 		} else {
 			if err := impl.reconnectionHandler.Reconnect(impl); err != nil {
+				if impl.closed.Load() {
+					return ClosedError{}
+				}
 				log.Errorf("reconnection failed (%s)", err)
 				return fmt.Errorf("reconnection failed (%s)", err)
 
